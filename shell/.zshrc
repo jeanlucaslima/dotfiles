@@ -304,6 +304,9 @@ bruh() {
     cask_before=$(brew outdated --cask --quiet | wc -l | tr -d ' ')
     echo "\n🖥  Upgrading $cask_before outdated casks..."
     _bruh_run brew upgrade --cask; (( rc |= $? ))
+    # Casks versioned "latest" (e.g. wezterm@nightly) are skipped by a plain
+    # upgrade; --greedy-latest reinstalls just those.
+    _bruh_run brew upgrade --cask --greedy-latest; (( rc |= $? ))
     if [ $rc -eq 0 ]; then
       _bruh_set brew "ok ($outdated_before formulae, $cask_before casks)"
     else
