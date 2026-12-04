@@ -2,9 +2,10 @@ local wezterm = require("wezterm")
 local config = wezterm.config_builder()
 
 -- Font
+-- OpenMono Nerd already carries the Nerd Font icons; Symbols stays as a fallback.
 config.font = wezterm.font_with_fallback({
-	"Meslo LG S",
-	{ family = "Symbols Nerd Font Mono", scale = 0.85, baseline = -0.15 },
+	"OpenMono Nerd",
+	"Symbols Nerd Font Mono",
 })
 config.font_size = 14.0
 config.custom_block_glyphs = true
@@ -30,6 +31,16 @@ config.scrollback_lines = 10000
 config.hide_tab_bar_if_only_one_tab = true
 config.tab_bar_at_bottom = true
 config.use_fancy_tab_bar = false
+
+-- Keys (mirrors ghostty config)
+local act = wezterm.action
+config.keys = {
+	-- Shift+Enter sends ESC+CR so Claude Code & co. insert a newline instead of submitting
+	{ key = "Enter", mods = "SHIFT", action = act.SendString("\x1b\r") },
+	{ key = "Enter", mods = "CMD|SHIFT", action = act.SplitHorizontal({ domain = "CurrentPaneDomain" }) },
+	{ key = "-", mods = "CMD|SHIFT", action = act.SplitVertical({ domain = "CurrentPaneDomain" }) },
+	{ key = "_", mods = "CMD|SHIFT", action = act.SplitVertical({ domain = "CurrentPaneDomain" }) },
+}
 
 -- Colors (Tokyo Night)
 config.colors = {

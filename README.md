@@ -43,6 +43,7 @@ stow -t ~ nvim
 | `git`      | `.gitconfig`, `.config/git/ignore`             |
 | `nvim`     | Neovim config (LazyVim)                        |
 | `ghostty`  | Ghostty terminal config                        |
+| `wezterm`  | WezTerm terminal config                        |
 | `zed`      | Zed editor settings                            |
 | `mise`     | mise tool versions (node, python, rust, etc.)  |
 | `starship` | Starship prompt config                         |
