@@ -30,6 +30,26 @@ else
   echo "==> No Brewfile found, skipping brew bundle"
 fi
 
+# 2b. OpenMono fonts (no Homebrew cask yet) — https://openmono.com
+if ! ls "$HOME/Library/Fonts"/OpenMonoNerd-Regular.ttf &>/dev/null; then
+  echo "==> Installing OpenMono + OpenMono Nerd fonts..."
+  OPENMONO_TMP="$(mktemp -d)"
+  # Per-family assets are versioned (OpenMono-1.001.zip), so resolve the latest tag first.
+  OPENMONO_VER="$(curl -fsSI https://github.com/anomalyco/openmono/releases/latest |
+    awk -F/ 'tolower($1) ~ /^location:/ {print $NF}' | tr -d '\r' | sed 's/^v//')"
+  for fam in OpenMono OpenMonoNerd; do
+    curl -fsSL -o "$OPENMONO_TMP/$fam.zip" \
+      "https://github.com/anomalyco/openmono/releases/download/v$OPENMONO_VER/$fam-$OPENMONO_VER.zip" ||
+      echo "   WARNING: couldn't download $fam"
+  done
+  unzip -oq "$OPENMONO_TMP/OpenMono.zip" -d "$OPENMONO_TMP" 2>/dev/null || true
+  unzip -oq "$OPENMONO_TMP/OpenMonoNerd.zip" -d "$OPENMONO_TMP" 2>/dev/null || true
+  find "$OPENMONO_TMP" -path '*/ttf/*.ttf' -exec cp {} "$HOME/Library/Fonts/" \;
+  rm -rf "$OPENMONO_TMP"
+else
+  echo "==> OpenMono fonts already installed"
+fi
+
 # 3. Install Oh My Zsh
 if [ ! -d "$HOME/.oh-my-zsh" ]; then
   echo "==> Installing Oh My Zsh..."
