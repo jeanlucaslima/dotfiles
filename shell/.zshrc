@@ -141,6 +141,27 @@ codemode() {
   return 0
 }
 
+# Desktop notification when a command that ran 10s+ finishes, via OSC 777.
+# WezTerm only shows it if you're not looking at that pane
+# (notification_handling); Ghostty has this built in (notify-on-command-finish).
+if [[ "$TERM_PROGRAM" == WezTerm ]]; then
+  zmodload zsh/datetime
+  _notify_skip=(nvim vim claude codex amp ssh less man top htop btop tmux)
+  _notify_preexec() { local -a w=(${(z)1}); _notify_start=$EPOCHSECONDS; _notify_cmd=$w[1]; }
+  _notify_precmd() {
+    local st=$?
+    [[ -z $_notify_start ]] && return
+    local dur=$(( EPOCHSECONDS - _notify_start ))
+    unset _notify_start
+    (( dur < 10 )) && return
+    (( ${_notify_skip[(Ie)$_notify_cmd]} )) && return
+    local result="done"; (( st )) && result="failed ($st)"
+    printf '\e]777;notify;%s;%s\e\\' "$_notify_cmd $result" "after ${dur}s in ${PWD/#$HOME/~}"
+  }
+  add-zsh-hook preexec _notify_preexec
+  add-zsh-hook precmd _notify_precmd
+fi
+
 # Quick config editing
 alias zshrc="$EDITOR ~/.zshrc"
 
