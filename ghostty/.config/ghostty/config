@@ -1,11 +1,20 @@
 # Look & feel mirrors wezterm/.config/wezterm/wezterm.lua — keep the two in sync.
 
 # Font
-font-family = OpenMono Nerd
+# Plain OpenMono has every weight (the Nerd variant is only Regular/Bold):
+# Light body, Medium bold; icons fall back to Symbols Nerd Font (wezterm: same)
+font-family = OpenMono
+font-family = Symbols Nerd Font Mono
+font-style = Light
+font-style-italic = Light Italic
+font-style-bold = Medium
+font-style-bold-italic = Medium Italic
 font-size = 14
 
-# Window (wezterm: window_decorations = "RESIZE" — no titlebar, keep frame)
-macos-titlebar-style = hidden
+# Window (wezterm: INTEGRATED_BUTTONS — tabs in the titlebar)
+macos-titlebar-style = tabs
+background-opacity = 0.95
+background-blur = 20
 window-padding-x = 8
 window-padding-y = 4
 
@@ -13,7 +22,13 @@ window-padding-y = 4
 cursor-style = block
 cursor-style-blink = true
 
+# Splits (wezterm: inactive_pane_hsb, colors.split)
+unfocused-split-opacity = 0.7
+split-divider-color = #414868
+
 # Colors (Tokyo Night, same palette as wezterm)
+# wezterm: text_min_contrast_ratio = 3.0
+minimum-contrast = 3
 background = #1a1b26
 foreground = #c0caf5
 cursor-color = #c0caf5
@@ -39,6 +54,13 @@ palette = 15=#c0caf5
 
 # Shell
 shell-integration = zsh
+
+# Notifications: apps (Claude Code) via OSC 9/777 are on by default;
+# also notify when a 10s+ command finishes in a tab you are not looking at
+# (wezterm: zsh hook in shell/.zshrc)
+notify-on-command-finish = unfocused
+notify-on-command-finish-action = bell,notify
+notify-on-command-finish-after = 10s
 
 # Keys (mirrored in wezterm)
 keybind = shift+enter=text:\x1b\r
