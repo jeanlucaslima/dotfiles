@@ -1,7 +1,7 @@
 # New Mac Setup
 
 Step-by-step, in order. Steps marked **(manual)** can't be scripted — Apple
-account sign-in and 1Password unlock both need a human in the loop.
+account sign-in and copying your SSH key both need a human in the loop.
 
 1. **(manual)** Sign into the Mac App Store (System Settings → Apple ID).
    The Brewfile installs `mas`-managed apps (Keynote, Magnet, Numbers,
@@ -31,21 +31,24 @@ account sign-in and 1Password unlock both need a human in the loop.
    brew bundle install --file=Brewfile
    ```
 
-5. **(manual)** Open 1Password (installed in step 3), sign in, and enable
-   Settings → Developer → "Use the SSH Agent". Confirm your ed25519 key is
-   in the vault (or create one there) — this repo's `git` and `ssh`
-   packages assume 1Password holds the private key, not a raw
-   `ssh-keygen`'d file.
-
-6. **(manual)** Save the key's public half to `~/.ssh/id_ed25519.pub`
-   (copy the public key text from 1Password's key details into that file).
-   It must match the fingerprint already in
-   `git/.config/git/allowed_signers`, or local signature verification
-   (`git log --show-signature`) won't recognize it.
-
-7. **(manual)** Add that public key to GitHub as both key types:
+5. **(manual)** Put your SSH key at `~/.ssh/id_ed25519` (+ `.pub`). Copy it
+   from your old Mac (`chmod 600 ~/.ssh/id_ed25519`), or create a new one:
 
    ```bash
+   ssh-keygen -t ed25519 -C "$(git config user.email)"
+   ```
+
+   This one key file is used for GitHub auth (`ssh/.ssh/config`) and for
+   commit/tag signing (`git/.gitconfig`). No 1Password SSH agent.
+
+6. If it's a new key, add its public half to
+   `git/.config/git/allowed_signers` (`<email> ssh-ed25519 AAAA…`), or local
+   signature verification (`git log --show-signature`) won't recognize it.
+
+7. **(manual)** If it's a new key, add it to GitHub as both key types:
+
+   ```bash
+   gh auth refresh -s admin:ssh_signing_key
    gh ssh-key add ~/.ssh/id_ed25519.pub --type authentication
    gh ssh-key add ~/.ssh/id_ed25519.pub --type signing
    ```

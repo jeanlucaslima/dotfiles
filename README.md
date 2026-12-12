@@ -19,7 +19,7 @@ cd dotfiles
 ./bootstrap.sh
 ```
 
-The order matters (sign into the App Store first, 1Password SSH agent after) — see [NEW_MACHINE.md](NEW_MACHINE.md) for the full step-by-step.
+The order matters (sign into the App Store first, SSH key after) — see [NEW_MACHINE.md](NEW_MACHINE.md) for the full step-by-step.
 
 Already set up? Just stow the dotfiles:
 
@@ -48,7 +48,7 @@ stow -t ~ nvim
 | `mise`     | mise tool versions (node, python, rust, etc.)  |
 | `starship` | Starship prompt config                         |
 | `fish`     | Fish shell config                              |
-| `ssh`      | SSH config (1Password agent)                   |
+| `ssh`      | SSH config (on-disk `~/.ssh/id_ed25519`)       |
 | `tmux`     | tmux config                                    |
 | `bruh`     | `bruh` updater config                          |
 

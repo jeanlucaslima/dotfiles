@@ -66,21 +66,22 @@ echo "==> Stowing dotfiles..."
 echo "==> Applying macOS defaults..."
 "$DOTFILES_DIR/macos-defaults.sh"
 
-# 6. SSH signing key reminder
-# git/.gitconfig (just stowed) turns on commit/tag signing via 1Password's SSH
-# agent (see ssh/.ssh/config's IdentityAgent). It expects the public half of
-# your key at ~/.ssh/id_ed25519.pub, matching the fingerprint in
-# git/.config/git/allowed_signers — a freshly `ssh-keygen`'d key won't match.
-if [ ! -f "$HOME/.ssh/id_ed25519.pub" ]; then
+# 6. SSH key reminder
+# ssh/.ssh/config and git/.gitconfig (just stowed) use a plain on-disk key at
+# ~/.ssh/id_ed25519 for both GitHub auth and commit/tag signing.
+if [ ! -f "$HOME/.ssh/id_ed25519" ]; then
   echo ""
-  echo "==> NOTE: git commit/tag signing is enabled but no key found at"
-  echo "   ~/.ssh/id_ed25519.pub. This identity is managed by 1Password:"
-  echo "     1. Open 1Password > Settings > Developer > enable 'Use the SSH Agent'"
-  echo "     2. Confirm your ed25519 key is in the vault (or create one there)"
-  echo "     3. Save its public key text to ~/.ssh/id_ed25519.pub"
-  echo "     4. Add it to GitHub as both key types:"
+  echo "==> NOTE: no SSH key at ~/.ssh/id_ed25519 — git push and commit/tag signing"
+  echo "   need one:"
+  echo "     1. Copy id_ed25519 + id_ed25519.pub from your old Mac into ~/.ssh"
+  echo "        (chmod 600 ~/.ssh/id_ed25519), or create a new one:"
+  echo "          ssh-keygen -t ed25519 -C \"\$(git config user.email)\""
+  echo "     2. Add it to GitHub as both key types:"
+  echo "          gh auth refresh -s admin:ssh_signing_key"
   echo "          gh ssh-key add ~/.ssh/id_ed25519.pub --type authentication"
   echo "          gh ssh-key add ~/.ssh/id_ed25519.pub --type signing"
+  echo "     3. New key? Add it to git/.config/git/allowed_signers so"
+  echo "        git log --show-signature recognizes it."
   echo "   Until then, git commit/tag will fail to sign."
 fi
 
