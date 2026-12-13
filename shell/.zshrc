@@ -162,6 +162,95 @@ if [[ "$TERM_PROGRAM" == WezTerm ]]; then
   add-zsh-hook precmd _notify_precmd
 fi
 
+# boo: how to use Ghostty (it's a ghost). Shortcut searches read the bindings
+# Ghostty has actually loaded, so they stay right when the config changes.
+# `boo help` lists the topics.
+boo() {
+  local g=/Applications/Ghostty.app/Contents/MacOS/ghostty
+  [[ -n $GHOSTTY_BIN_DIR ]] && g=$GHOSTTY_BIN_DIR/ghostty
+  local topic=$1; (( $# )) && shift
+  case $topic in
+    '')
+      print -P "%B%F{blue}Tabs%f%b
+  %F{yellow}cmd+t%f               new tab          %F{yellow}cmd+1..9%f          go to tab
+  %F{yellow}cmd+shift+[ / ]%f     prev / next tab  %F{yellow}cmd+w%f             close
+%B%F{blue}Splits%f%b
+  %F{yellow}cmd+shift+enter%f     split right      %F{yellow}cmd+shift+-%f       split down
+  %F{yellow}cmd+[ / ]%f           prev / next      %F{yellow}cmd+opt+arrows%f    move by direction
+  %F{yellow}cmd+ctrl+arrows%f     resize           %F{yellow}cmd+ctrl+=%f        equalize
+  %F{yellow}ctrl+shift+z%f        zoom on/off
+%B%F{blue}Scrollback%f%b
+  %F{yellow}cmd+shift+up/down%f   jump between prompts
+  %F{yellow}cmd+f%f               search           %F{yellow}cmd+k%f             clear screen
+%B%F{blue}Other%f%b
+  %F{yellow}cmd+shift+p%f         command palette (find anything)
+  %F{yellow}cmd+shift+,%f         reload config    %F{yellow}cmd+,%f             open config
+
+%F{8}More: boo tips · boo <word> (e.g. boo split) · boo help%f"
+      ;;
+    help|-h|--help)
+      print -P "%Bboo%b              cheat sheet
+%Bboo tips%b         features worth knowing
+%Bboo <word>%b       find shortcuts, e.g. boo split · boo font · boo cmd+shift
+%Bboo all%b          every shortcut Ghostty has
+%Bboo opt <name>%b   explain a config option, e.g. boo opt background-opacity
+%Bboo edit%b         open the Ghostty config (reload after with cmd+shift+,)"
+      ;;
+    tips)
+      print -P "%B%F{blue}Worth knowing%f%b
+  • Click anywhere in your prompt to move the cursor there
+  • %F{yellow}cmd+click%f a URL to open it
+  • Closed a tab or split by mistake? %F{yellow}cmd+z%f within 5s brings it back
+  • %F{yellow}cmd+shift+j%f saves the screen + scrollback to a file and pastes its path
+    (handy for handing a long output to Claude)
+  • %F{yellow}cmd+e%f searches for the selected text
+  • %F{yellow}cmd+= / cmd+- / cmd+0%f bigger / smaller / reset font
+  • Drag a tab out of the window to make it its own window
+  • A 10s+ command finishing in a tab you're not looking at sends a notification
+  • %F{yellow}cmd+opt+i%f opens the inspector (keys, fonts, escape codes)"
+      ;;
+    all) _boo_binds "$g" '' ;;
+    opt|option)
+      if [[ -z $1 ]]; then
+        echo "usage: boo opt <name>   e.g. boo opt background-opacity"
+        return 1
+      fi
+      if "$g" +show-config --default --docs 2>/dev/null | awk -v k="$1" '
+          /^#/ { buf = buf substr($0, 3) "\n"; next }
+          $1 == k && $2 == "=" { printf "%s\ndefault: %s\n", buf, $0; found = 1 }
+          { buf = "" }
+          END { exit !found }'; then
+        local mine=$("$g" +show-config 2>/dev/null | grep -- "^$1 = ")
+        print -P "%F{green}yours:   %f$mine"
+      else
+        echo "No option '$1'. Options containing it:"
+        "$g" +show-config --default 2>/dev/null | awk -F' = ' '{print "  " $1}' | sort -u | grep -i -- "$1"
+      fi
+      ;;
+    edit|config)
+      local ed=$EDITOR; [[ -z $ed ]] && ed=nvim
+      $ed ~/.config/ghostty/config
+      ;;
+    *)
+      local q=$topic; (( $# )) && q="$q $*"
+      _boo_binds "$g" "$q" || print -P "No shortcut matches '$q'. Try %F{yellow}cmd+shift+p%f and type it, or %Bboo opt $q%b."
+      ;;
+  esac
+}
+_boo_binds() {
+  "$1" +list-keybinds 2>/dev/null |
+    sed -nE 's/^keybind = ([^=]*=?)=(.*)$/\1	\2/p' |
+    awk -F'\t' -v q="$2" '{
+      t = $1; a = $2
+      gsub(/super/, "cmd", t); gsub(/alt/, "opt", t); gsub(/arrow_/, "", t)
+      sub(/:/, ": ", a); gsub(/_/, " ", a)
+      if (q == "" || index(tolower(t " " a), tolower(q))) {
+        printf "  \033[33m%-24s\033[0m %s\n", t, a; n++
+      }
+    } END { exit !n }'
+}
+(( $+functions[compdef] )) && { _boo() { _values topic help tips all opt edit }; compdef _boo boo; }
+
 # Quick config editing
 alias zshrc="$EDITOR ~/.zshrc"
 
