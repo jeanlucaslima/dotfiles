@@ -13,7 +13,10 @@ font-size = 14
 
 # Window (wezterm: INTEGRATED_BUTTONS — tabs in the titlebar)
 macos-titlebar-style = tabs
-background-opacity = 0.95
+# 0.95 (wezterm's value) is barely visible here under the blur, so go a bit lower.
+# Opacity only changes after a full quit (cmd+q), not a config reload, and macOS
+# native fullscreen is always opaque.
+background-opacity = 0.9
 background-blur = 20
 window-padding-x = 8
 window-padding-y = 4
@@ -54,6 +57,13 @@ palette = 15=#c0caf5
 
 # Shell
 shell-integration = zsh
+# ssh: copy Ghostty's terminfo to remote hosts (falls back to xterm-256color)
+# so TERM=xterm-ghostty doesn't break vim/less/htop over ssh
+shell-integration-features = ssh-terminfo,ssh-env
+
+# Left Option acts as Alt/Meta (alt+b/f word jumps etc.); right Option still
+# types accents and symbols (wezterm default)
+macos-option-as-alt = left
 
 # Notifications: apps (Claude Code) via OSC 9/777 are on by default;
 # also notify when a 10s+ command finishes in a tab you are not looking at
@@ -67,3 +77,5 @@ keybind = shift+enter=text:\x1b\r
 keybind = super+t=new_tab
 keybind = super+shift+enter=new_split:right
 keybind = super+shift+minus=new_split:down
+# super+shift+enter was Ghostty's zoom key; use wezterm's default instead
+keybind = ctrl+shift+z=toggle_split_zoom
