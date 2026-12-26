@@ -62,6 +62,12 @@ account sign-in and copying your SSH key both need a human in the loop.
 9. Restart your shell (or `source ~/.zshrc`) to pick up the prompt,
    aliases, and completions.
 
-10. Ongoing maintenance: run `bruh` any time — it updates Homebrew, mas,
+10. **(manual)** Sign into Claude Code: run `claude` and log in. Credentials
+    live in the macOS Keychain, not in this repo. The `claude` package
+    symlinks your status line and seeds a sanitized `settings.json` (only if
+    `~/.claude` has none yet). The live `~/.claude/settings.json` — including
+    any `autoMode` environment — stays machine-local and is never committed.
+
+11. Ongoing maintenance: run `bruh` any time — it updates Homebrew, mas,
     mise, npm/bun/pnpm/yarn, rustup, pip, gem, etc. in one pass.
     `bruh --dry-run` previews, `bruh -h` lists steps.

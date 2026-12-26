@@ -51,6 +51,7 @@ stow -t ~ nvim
 | `ssh`      | SSH config (on-disk `~/.ssh/id_ed25519`)       |
 | `tmux`     | tmux config                                    |
 | `bruh`     | `bruh` updater (`~/.local/bin/bruh`) and config |
+| `claude`   | Claude Code settings + status line (sanitized) |
 
 ## How It Works
 

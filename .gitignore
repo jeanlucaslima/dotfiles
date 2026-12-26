@@ -6,3 +6,14 @@ lazy-lock.json
 # Never commit keys or known_hosts
 ssh/.ssh/*
 !ssh/.ssh/config
+
+# Claude Code: allowlist only — ~/.claude is mostly transcripts, session keys
+# and runtime state. Track only the portable, sanitized config.
+claude/.claude/*
+!claude/.claude/settings.json
+!claude/.claude/statusline-command.sh
+# ~/.claude.json holds the account/machine identity and MCP config — never track it
+claude/.claude.json*
+
+# This repo's own Claude Code state (settings.local.json etc.), repo root only
+/.claude/
