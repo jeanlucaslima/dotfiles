@@ -86,7 +86,6 @@ cask "font-meslo-lg-nerd-font"
 cask "font-symbols-only-nerd-font"
 cask "ghostty"
 cask "keycastr"
-cask "raycast"
 cask "wezterm@nightly"
 cask "wireshark-app"
 mas "Keynote", id: 409183694
