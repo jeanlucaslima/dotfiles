@@ -1,0 +1,399 @@
+#!/bin/zsh -f
+# bruh: update everything on this Mac in one pass, then report what changed.
+# Shared config: ~/.config/bruh/config   This Mac only: ~/.config/bruh.local
+emulate -R zsh
+setopt extendedglob pipefail
+zmodload zsh/datetime
+[[ -z $LC_ALL$LC_CTYPE$LANG ]] && export LC_CTYPE=en_US.UTF-8
+
+# mise's shims always resolve to the current versions, even after `mise upgrade`
+# removes the old ones. Run from $HOME so a project's mise config isn't used.
+path=(${XDG_DATA_HOME:-$HOME/.local/share}/mise/shims $path)
+(( $+commands[brew] )) || path+=(/opt/homebrew/bin /opt/homebrew/sbin)
+cd -- $HOME || exit 1
+
+ALL_STEPS=(brew mas mise npm bun pnpm yarn rustup pip gem tldr macos cleanup mole)
+# Steps whose command isn't simply the step's name.
+typeset -A NEEDS=(cleanup brew macos softwareupdate pip pip3)
+
+if [[ -t 1 && -z $NO_COLOR ]]; then
+  R=$'\e[0m' BOLD=$'\e[1m' DIM=$'\e[2m' RED=$'\e[31m' GREEN=$'\e[32m' YELLOW=$'\e[33m' BLUE=$'\e[34m'
+else
+  R= BOLD= DIM= RED= GREEN= YELLOW= BLUE=
+fi
+
+warn() { print -ru2 -- "bruh: $*" }
+
+usage() {
+  print -r -- "Usage: bruh [--dry-run] [step ...]
+  With no steps, updates everything that isn't disabled.
+  -n, --dry-run  show what would run, without running it
+  -h, --help     show this help
+  Steps: $ALL_STEPS
+  Config: ~/.config/bruh/config (shared), ~/.config/bruh.local (this Mac only)"
+}
+
+### --- Arguments and config ---
+
+DRY=0
+typeset -aU ASKED STEPS DISABLED
+for arg in "$@"; do
+  case $arg in
+    -h|--help) usage; exit 0 ;;
+    -n|--dry-run) DRY=1 ;;
+    *)
+      if (( ! ${ALL_STEPS[(Ie)$arg]} )); then
+        warn "unknown step or option: $arg"
+        usage >&2
+        exit 2
+      fi
+      ASKED+=($arg) ;;
+  esac
+done
+
+read_config() {
+  local file=$1 line key value name
+  [[ -r $file ]] || return 0
+  while IFS= read -r line || [[ -n $line ]]; do
+    line=${line%%\#*}
+    [[ $line == *=* ]] || continue
+    key=${${${line%%=*}##[[:space:]]#}%%[[:space:]]#}
+    value=${${${line#*=}##[[:space:]]#}%%[[:space:]]#}
+    case $key in
+      disabled|enabled)
+        for name in ${=value}; do
+          if (( ! ${ALL_STEPS[(Ie)$name]} )); then
+            warn "unknown step '$name' in $file"
+          elif [[ $key == disabled ]]; then
+            DISABLED+=($name)
+          else
+            DISABLED=(${DISABLED:#$name})
+          fi
+        done ;;
+      *) warn "unknown key '$key' in $file" ;;
+    esac
+  done < $file
+}
+CONFIG_HOME=${XDG_CONFIG_HOME:-$HOME/.config}
+read_config $CONFIG_HOME/bruh/config
+read_config $CONFIG_HOME/bruh.local
+
+if (( $#ASKED )); then STEPS=($ASKED); else STEPS=(${ALL_STEPS:|DISABLED}); fi
+
+### --- Helpers used by the steps ---
+
+typeset -A BEFORE AFTER SYMBOL DETAIL SECS EXTRA
+typeset -a CHANGES WOULD MISSING FAILED
+integer TOTAL=0
+
+# Run a command (or only record it on a dry run) and remember the first failure.
+run() {
+  if (( DRY )); then WOULD+=("$*"); return 0; fi
+  print -r -- "${DIM}\$ $*${R}"
+  "$@"
+  local rc=$?
+  (( rc )) && [[ -z $FAIL ]] && FAIL="$* exited $rc"
+  return $rc
+}
+
+# snapshot before|after <command printing "name<TAB>version" lines>
+snapshot() {
+  (( DRY )) && return
+  local when=$1 name version; shift
+  while IFS=$'\t' read -r name version; do
+    [[ -n $name ]] || continue
+    if [[ $when == before ]]; then BEFORE[$name]=$version; else AFTER[$name]=$version; fi
+  done < <("$@" 2>/dev/null)
+}
+
+# Without a "before" list there is nothing to compare with, so claim no changes.
+diff_versions() {
+  (( $#BEFORE )) || return
+  local name
+  for name in ${(ok)AFTER}; do
+    if (( ! ${+BEFORE[$name]} )); then
+      CHANGES+=("$name $AFTER[$name] (new)")
+    elif [[ $BEFORE[$name] != $AFTER[$name] ]]; then
+      CHANGES+=("$name $BEFORE[$name] → $AFTER[$name]")
+    fi
+  done
+}
+
+# True, with a quiet row in the report, when there is nothing for a step to update.
+nothing_in() {
+  (( DRY || $#BEFORE )) && return 1
+  SYM=– NOTE=$1
+}
+
+brew_versions()   { { brew list --formula --versions; brew list --cask --versions } | awk '{print $1 "\t" $NF}' }
+mas_versions()    { mas list | sed -nE 's/^ *[0-9]+ +(.*[^ ]) +\(([^)]*)\) *$/\1	\2/p' }
+mise_versions()   { mise ls --current --installed | awk '{print $1 "\t" $2}' }
+# npm and pnpm print "path:name@version"; the first line is the global folder itself.
+node_versions()   { "$1" ls -g --depth=0 --parseable --long | tail -n +2 | awk -F: '{print $2}' | sed -nE 's/^(.+)@([^@]+)$/\1	\2/p' }
+bun_versions()    { bun pm ls -g | sed -nE 's/^[├└]── (.+)@([^@ ]+).*$/\1	\2/p' }
+yarn_versions()   { yarn global list | sed -nE 's/^info "(.+)@([^@"]+)" has binaries.*$/\1	\2/p' }
+pip_versions()    { pip3 list --user --format=freeze | sed -nE 's/^([^=]+)==(.+)$/\1	\2/p' }
+gem_versions()    { gem list | sed -nE 's/^([^ ]+) \((default: )?([^,)]+).*$/\1	\3/p' }
+rustup_versions() {
+  local toolchain
+  for toolchain in ${${(f)"$(rustup toolchain list)"}%% *}; do
+    print -r -- "$toolchain"$'\t'"${${=$(rustup run $toolchain rustc --version)}[2]}"
+  done
+}
+
+### --- Steps ---
+# A step may set NOTE (its text in the report) and SYM (its symbol). Otherwise the
+# report shows a failed `run`, the version changes, or "up to date".
+
+step_brew() {
+  if (( DRY )); then
+    local -a outdated=(${(f)"$(HOMEBREW_NO_AUTO_UPDATE=1 brew outdated --quiet 2>/dev/null)"})
+    PLAN="$#outdated outdated as of the last brew update"
+  fi
+  snapshot before brew_versions
+  run brew update
+  export HOMEBREW_NO_AUTO_UPDATE=1
+  run brew upgrade
+  # Casks versioned "latest" (wezterm@nightly) are skipped by a plain upgrade, and
+  # their version never changes, so list them by name.
+  local -a latest
+  (( DRY )) || latest=(${(f)"$(brew outdated --cask --greedy-latest --quiet 2>/dev/null)"})
+  run brew upgrade --cask --greedy-latest && CHANGES+=(${^latest}" refreshed")
+  snapshot after brew_versions
+}
+
+step_mas() {
+  snapshot before mas_versions
+  nothing_in "no App Store apps" && return
+  run mas upgrade
+  snapshot after mas_versions
+}
+
+step_mise() {
+  snapshot before mise_versions
+  run mise install
+  run mise upgrade
+  snapshot after mise_versions
+}
+
+step_npm() {
+  snapshot before node_versions npm
+  nothing_in "no global packages" && return
+  run npm update -g
+  snapshot after node_versions npm
+}
+
+step_pnpm() {
+  snapshot before node_versions pnpm
+  nothing_in "no global packages" && return
+  run pnpm update -g
+  snapshot after node_versions pnpm
+}
+
+step_bun() {
+  snapshot before bun_versions
+  nothing_in "no global packages" && return
+  run bun update -g
+  snapshot after bun_versions
+}
+
+step_yarn() {
+  snapshot before yarn_versions
+  nothing_in "no global packages" && return
+  run yarn global upgrade
+  snapshot after yarn_versions
+}
+
+step_rustup() {
+  snapshot before rustup_versions
+  run rustup update
+  (( $+commands[cargo-install-update] )) && run cargo install-update -a
+  snapshot after rustup_versions
+}
+
+step_pip() {
+  snapshot before pip_versions
+  nothing_in "no --user packages" && return
+  if (( DRY )); then
+    WOULD+=("pip3 install --user --upgrade <outdated packages>")
+    return
+  fi
+  local list
+  if ! list=$(pip3 list --user --outdated 2>/dev/null); then
+    SYM='?' NOTE="check failed"
+    return
+  fi
+  # Two header lines, then "name  current  latest  type".
+  local -a outdated=(${(f)"$(print -r -- $list | awk 'NR > 2 {print $1}')"})
+  (( $#outdated )) || return
+  run pip3 install --user --upgrade $outdated
+  snapshot after pip_versions
+}
+
+step_gem() {
+  snapshot before gem_versions
+  run gem update --system --silent
+  run gem update --silent
+  snapshot after gem_versions
+}
+
+step_tldr() { run tldr --update && NOTE="cache refreshed" }
+
+step_macos() {
+  if (( DRY )); then WOULD+=("softwareupdate -l"); return; fi
+  print "Asking Apple's servers (can take 30-60s)..."
+  local out rc
+  out=$(softwareupdate -l 2>&1); rc=$?
+  print -r -- $out
+  local -a labels=(${${(M)${(f)out}:#[[:space:]]#\* Label: *}#*Label: })
+  if (( $#labels )); then
+    SYM=! NOTE="${(j:, :)labels} available"
+    TODO="sudo softwareupdate -i -a   (may restart the Mac)"
+  elif (( rc )) || [[ $out != *"No new software available"* ]]; then
+    SYM='?' NOTE="check failed"
+  fi
+}
+
+step_cleanup() {
+  run brew autoremove
+  if (( DRY )); then
+    WOULD+=("brew cleanup -s" "brew doctor")
+    return
+  fi
+  local tmp=$(mktemp) freed warnings
+  print -r -- "${DIM}\$ brew cleanup -s$R"
+  brew cleanup -s | tee $tmp || : ${FAIL:=brew cleanup -s failed}
+  freed=$(sed -nE 's/.*freed approximately ([^ ]+) of disk space.*/\1/p' $tmp)
+  # Show only the warnings that matter: drop whole blocks about known-harmless files.
+  brew doctor 2>&1 | awk '
+    function flush() { if (block ~ /^Warning:/ && block !~ /ykpiv|ykcs11|libcrypto|libz\.1|openssl|zlib\.h/) printf "%s", block; block = "" }
+    /^Warning:/ { flush() }
+    { block = block $0 "\n" }
+    END { flush() }' > $tmp
+  command cat $tmp
+  warnings=$(grep -c '^Warning:' $tmp)
+  rm -f $tmp
+  NOTE=${freed:+freed $freed}
+  (( warnings )) && NOTE+="${NOTE:+, }$warnings brew doctor warning(s)"
+  : ${NOTE:=nothing to remove}
+}
+
+step_mole() { PLAN="would ask, then run"; run mole clean && NOTE="cleaned" }
+
+### --- Report ---
+
+duration() {
+  if (( $1 >= 60 )); then printf '%dm %02ds' $(( $1 / 60 )) $(( $1 % 60 )); else printf '%ds' $1; fi
+}
+
+# row <step> <symbol> <detail> [seconds]
+row() {
+  local color=
+  case $2 in
+    ✗) color=$RED ;; ↑) color=$BLUE ;; ✓) color=$GREEN ;; !|\?) color=$YELLOW ;; *) color=$DIM ;;
+  esac
+  local time=; [[ -n $4 ]] && time=$(duration $4)
+  local detail=$3
+  if [[ -n $time ]]; then
+    (( $#detail < WIDTH - 22 )) && detail=${(r:WIDTH-22:)detail}
+    detail+=" $DIM${(l:7:)time}$R"
+  fi
+  print -r -- "  $color$2$R ${(r:9:)1} $detail"
+}
+
+report() {
+  integer cols=${COLUMNS:-0}
+  (( cols > 0 )) || cols=80
+  integer WIDTH=$(( cols < 80 ? (cols < 50 ? 50 : cols) : 80 ))
+  local title=bruh; (( DRY )) && title="bruh (dry run)"
+  local time=$(duration $(( EPOCHSECONDS - START )))
+  local -a fill; integer n=$(( WIDTH - $#title - $#time - 8 ))
+  local step line
+  print
+  print -r -- "$DIM──$R $BOLD$title$R $DIM${(l:n::─:)}$R $time $DIM──$R"
+  for step in $STEPS; do
+    [[ -n $SYMBOL[$step] ]] || continue
+    row $step $SYMBOL[$step] "$DETAIL[$step]" $SECS[$step]
+    for line in ${(f)EXTRA[$step]}; do print -r -- "              $line"; done
+  done
+  (( $#MISSING )) && row missing – "$MISSING"
+  (( ! $#ASKED && $#DISABLED )) && row off – "$DISABLED"
+
+  if [[ -n $TODO ]]; then
+    print -r -- $'\n'"${BOLD}To do$R"
+    print -r -- "  $YELLOW!$R macos    $TODO"
+  fi
+  if (( $#FAILED )); then
+    print -r -- $'\n'"${BOLD}Failed$R"
+    for step in $FAILED; do print -r -- "  $RED✗$R ${(r:8:)step} retry: bruh $step"; done
+  fi
+  print
+  if (( DRY )); then
+    print "Nothing was changed."
+  else
+    local noun=packages; (( TOTAL == 1 )) && noun=package
+    print -r -- "$TOTAL $noun updated · $#FAILED failed${INTERRUPTED:+ · interrupted}"
+  fi
+}
+
+### --- Run ---
+
+START=$EPOCHSECONDS
+TRAPINT() {
+  INTERRUPTED=1
+  [[ -n $CURRENT ]] && SYMBOL[$CURRENT]='?' DETAIL[$CURRENT]=interrupted
+  report
+  exit 130
+}
+
+# mole deletes files, so always ask, and ask now so the run never waits at the end.
+MOLE_OK=1 MOLE_WHY=skipped
+if (( ! DRY && ${STEPS[(Ie)mole]} && $+commands[mole] )); then
+  MOLE_OK=0
+  if [[ -t 0 ]]; then
+    read -q "?Run mole's deep disk clean at the end? Frees space but clears caches. [y/N] " && MOLE_OK=1
+    print -u2
+  else
+    MOLE_WHY="skipped (needs a terminal to confirm)"
+  fi
+fi
+
+for step in $STEPS; do
+  if (( ! $+commands[${NEEDS[$step]:-$step}] )); then
+    MISSING+=($step)
+    continue
+  fi
+  if [[ $step == mole ]] && (( ! MOLE_OK )); then
+    SYMBOL[mole]=– DETAIL[mole]=$MOLE_WHY
+    continue
+  fi
+
+  CURRENT=$step BEFORE=() AFTER=() CHANGES=() WOULD=() FAIL= SYM= NOTE= PLAN=
+  (( DRY )) || print -r -- $'\n'"$BOLD$BLUE==>$R $BOLD$step$R"
+  t=$EPOCHSECONDS
+  step_$step
+  diff_versions
+  CURRENT=
+  (( TOTAL += $#CHANGES ))
+
+  if (( DRY )); then
+    SYMBOL[$step]=· DETAIL[$step]=${PLAN:-would run} EXTRA[$step]=${(F)WOULD}
+    continue
+  fi
+  SECS[$step]=$(( EPOCHSECONDS - t ))
+  if [[ -n $FAIL ]]; then
+    SYMBOL[$step]=✗ DETAIL[$step]=$FAIL EXTRA[$step]=${(F)CHANGES}
+    FAILED+=($step)
+  elif [[ -n $SYM ]]; then
+    SYMBOL[$step]=$SYM DETAIL[$step]=$NOTE
+  elif (( $#CHANGES == 1 )); then
+    SYMBOL[$step]=↑ DETAIL[$step]=$CHANGES[1]
+  elif (( $#CHANGES )); then
+    SYMBOL[$step]=↑ DETAIL[$step]="$#CHANGES updated" EXTRA[$step]=${(F)CHANGES}
+  else
+    SYMBOL[$step]=✓ DETAIL[$step]=${NOTE:-up to date}
+  fi
+done
+
+report
+(( $#FAILED == 0 ))

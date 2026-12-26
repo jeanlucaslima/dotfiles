@@ -50,7 +50,7 @@ stow -t ~ nvim
 | `fish`     | Fish shell config                              |
 | `ssh`      | SSH config (on-disk `~/.ssh/id_ed25519`)       |
 | `tmux`     | tmux config                                    |
-| `bruh`     | `bruh` updater config                          |
+| `bruh`     | `bruh` updater (`~/.local/bin/bruh`) and config |
 
 ## How It Works
 

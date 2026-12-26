@@ -6,9 +6,10 @@ PACKAGES=(shell git nvim zed ghostty wezterm mise starship fish ssh tmux bruh)
 
 echo "Stowing dotfiles from $DOTFILES_DIR to $HOME"
 
-# Must be real directories: if ~/.ssh is missing, stow links the whole folder
-# into this (public) repo, and a new private key would be written here.
-mkdir -p "$HOME/.config" "$HOME/.ssh"
+# Must be real directories: if one is missing, stow links the whole folder
+# into this (public) repo, and a new private key (~/.ssh) or installed tool
+# (~/.local/bin) would be written here.
+mkdir -p "$HOME/.config" "$HOME/.ssh" "$HOME/.local/bin"
 chmod 700 "$HOME/.ssh"
 
 for pkg in "${PACKAGES[@]}"; do
