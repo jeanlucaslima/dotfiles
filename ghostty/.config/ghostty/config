@@ -16,7 +16,7 @@ macos-titlebar-style = tabs
 # 0.95 (wezterm's value) is barely visible here under the blur, so go a bit lower.
 # Opacity only changes after a full quit (cmd+q), not a config reload, and macOS
 # native fullscreen is always opaque.
-background-opacity = 0.93
+background-opacity = 0.90
 background-blur = 20
 window-padding-x = 8
 window-padding-y = 4
