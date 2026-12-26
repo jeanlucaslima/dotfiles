@@ -76,6 +76,7 @@ export FZF_ALT_C_COMMAND='fd --type d --hidden --follow --exclude .git'
 
 export ERL_AFLAGS="-kernel shell_history enabled"
 
+export PATH="$HOME/.local/bin:$PATH"
 [ -f "$HOME/.local/bin/env" ] && . "$HOME/.local/bin/env"
 
 # Added by Antigravity
@@ -863,4 +864,4 @@ bruh() {
 export BUN_INSTALL="$HOME/.bun"
 export PATH="$BUN_INSTALL/bin:$PATH"
 
-. "$HOME/.cargo/env"
+[ -f "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"

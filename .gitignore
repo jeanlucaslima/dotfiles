@@ -2,3 +2,7 @@
 *.log
 *.tmp
 lazy-lock.json
+
+# Never commit keys or known_hosts
+ssh/.ssh/*
+!ssh/.ssh/config
