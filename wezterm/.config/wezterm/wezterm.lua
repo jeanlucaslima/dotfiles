@@ -44,6 +44,11 @@ config.font_rules = {
 	},
 }
 config.font_size = 14.0
+-- OpenMono defaults ambiguous-width symbols (⌘ ⇧ ⌥ ⌃, Powerline seps, …) to its
+-- double-width .WWID glyphs (2 cells), which overflow the 1-cell grid. The font
+-- ships 1-cell .NWID variants for exactly this; enable them (mirrors ghostty's
+-- `font-feature = NWID`). Keep the default kern/liga/clig so ligatures survive.
+config.harfbuzz_features = { "kern", "liga", "clig", "NWID" }
 config.custom_block_glyphs = true
 config.anti_alias_custom_block_glyphs = true
 -- Lift only text that's too faint to read (comments, dim UI); 4.5 = WCAG AA would
