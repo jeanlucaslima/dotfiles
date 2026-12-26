@@ -766,7 +766,7 @@ bruh() {
       "up to date"|dry-run) info+=("$step|$st") ;;
       "updates available"*) info+=("$step|$st") ;;
       failed*) failed+=("$step|$st") ;;
-      "not installed"|"no globals"*|"no outdated"*) skipped+=("$step|$st") ;;
+      skipped|"not installed"|"no globals"*|"no outdated"*) skipped+=("$step|$st") ;;
       *) noop+=("$step|$st") ;;
     esac
   done
