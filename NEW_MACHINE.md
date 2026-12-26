@@ -39,7 +39,7 @@ account sign-in and copying your SSH key both need a human in the loop.
    ```
 
    This one key file is used for GitHub auth (`ssh/.ssh/config`) and for
-   commit/tag signing (`git/.gitconfig`). No 1Password SSH agent.
+   commit/tag signing (`git/.gitconfig`).
 
 6. If it's a new key, add its public half to
    `git/.config/git/allowed_signers` (`<email> ssh-ed25519 AAAA…`), or local
