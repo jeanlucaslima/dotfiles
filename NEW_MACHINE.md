@@ -4,7 +4,7 @@ Step-by-step, in order. Steps marked **(manual)** can't be scripted — Apple
 account sign-in and copying your SSH key both need a human in the loop.
 
 1. **(manual)** Sign into the Mac App Store (System Settings → Apple ID).
-   The Brewfile installs `mas`-managed apps (Keynote, Magnet, Numbers,
+   The Brewfile installs `mas`-managed apps (Keynote, Numbers,
    Xcode); skip this and that step just warns and moves on — see step 4.
 
 2. Clone this repo over HTTPS (you have no SSH key registered yet):
