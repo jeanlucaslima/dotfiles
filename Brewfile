@@ -85,8 +85,10 @@ cask "font-symbols-only-nerd-font"
 cask "ghostty"
 cask "keycastr"
 cask "rectangle"
+cask "webex"
 cask "wezterm@nightly"
 cask "wireshark-app"
+cask "zoom"
 mas "Keynote", id: 409183694
 mas "Numbers", id: 409203825
 mas "Xcode", id: 497799835
