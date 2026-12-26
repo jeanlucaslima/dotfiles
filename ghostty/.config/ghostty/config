@@ -10,6 +10,11 @@ font-style-italic = Light Italic
 font-style-bold = Medium
 font-style-bold-italic = Medium Italic
 font-size = 14
+# OpenMono defaults ambiguous-width symbols (⌘ ⇧ ⌥ ⌃, Powerline seps, …) to its
+# double-width .WWID glyphs (2 cells). Ghostty treats them as 1 cell, so they
+# overflow onto the next char. The font ships 1-cell .NWID variants for exactly
+# this; NWID is the author's "narrow-ambiguous terminal" switch — use it.
+font-feature = NWID
 
 # Window (wezterm: INTEGRATED_BUTTONS — tabs in the titlebar)
 macos-titlebar-style = tabs
