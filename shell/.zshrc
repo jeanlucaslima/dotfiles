@@ -710,11 +710,32 @@ bruh() {
 
   if _bruh_has mole; then
     if command -v mole &>/dev/null; then
-      echo "\n🕳️  Deep-cleaning disk space with mole..."
-      if _bruh_run mole clean; then
-        _bruh_set mole "ok"
+      # mole clean is destructive. On a default run (mole not asked for by name)
+      # and not a dry-run, ask first — default No; skip when non-interactive.
+      local run_mole=1
+      if [[ ! " ${args[*]} " == *" mole "* ]] && [ $DRY -eq 0 ]; then
+        if [ -t 0 ]; then
+          echo
+          if read -q "REPLY?🕳️  Run mole deep disk clean? Frees space but clears caches. [y/N] "; then
+            echo
+          else
+            echo
+            run_mole=0
+          fi
+        else
+          run_mole=0
+        fi
+      fi
+      if [ $run_mole -eq 1 ]; then
+        echo "\n🕳️  Deep-cleaning disk space with mole..."
+        if _bruh_run mole clean; then
+          _bruh_set mole "ok"
+        else
+          _bruh_set mole "failed"
+        fi
       else
-        _bruh_set mole "failed"
+        echo "   Skipped mole clean."
+        _bruh_set mole "skipped"
       fi
     else
       echo "\n🕳️  Skipping mole (not installed — run: brew install mole)"
