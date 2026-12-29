@@ -68,6 +68,11 @@ account sign-in and copying your SSH key both need a human in the loop.
     `~/.claude` has none yet). The live `~/.claude/settings.json` — including
     any `autoMode` environment — stays machine-local and is never committed.
 
-11. Ongoing maintenance: run `bruh` any time — it updates Homebrew, mas,
+11. **(manual)** Open Rectangle once (`open -a Rectangle`) and grant it
+    Accessibility access when asked. It starts automatically at every login
+    from then on: the `rectangle` package's LaunchAgent handles that, so
+    there's no need to tick "Launch on login" in Rectangle's settings.
+
+12. Ongoing maintenance: run `bruh` any time — it updates Homebrew, mas,
     mise, npm/bun/pnpm/yarn, rustup, pip, gem, etc. in one pass.
     `bruh --dry-run` previews, `bruh -h` lists steps.

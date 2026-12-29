@@ -52,6 +52,7 @@ stow -t ~ nvim
 | `tmux`     | tmux config                                    |
 | `bruh`     | `bruh` updater (`~/.local/bin/bruh`) and config |
 | `claude`   | Claude Code settings + status line (sanitized) |
+| `rectangle` | LaunchAgent that opens Rectangle at login     |
 
 ## How It Works
 

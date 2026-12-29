@@ -2,15 +2,16 @@
 set -euo pipefail
 
 DOTFILES_DIR="$(cd "$(dirname "$0")" && pwd)"
-PACKAGES=(shell git nvim zed ghostty wezterm mise starship fish ssh tmux bruh claude)
+PACKAGES=(shell git nvim zed ghostty wezterm mise starship fish ssh tmux bruh claude rectangle)
 
 echo "Stowing dotfiles from $DOTFILES_DIR to $HOME"
 
 # Must be real directories: if one is missing, stow links the whole folder
 # into this (public) repo, and a new private key (~/.ssh), installed tool
-# (~/.local/bin) or Claude Code transcript/session key (~/.claude) would be
-# written here.
-mkdir -p "$HOME/.config" "$HOME/.ssh" "$HOME/.local/bin" "$HOME/.claude"
+# (~/.local/bin), Claude Code transcript/session key (~/.claude) or another
+# app's launch agent (~/Library/LaunchAgents) would be written here.
+mkdir -p "$HOME/.config" "$HOME/.ssh" "$HOME/.local/bin" "$HOME/.claude" \
+  "$HOME/Library/LaunchAgents"
 chmod 700 "$HOME/.ssh"
 
 for pkg in "${PACKAGES[@]}"; do
