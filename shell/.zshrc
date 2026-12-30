@@ -27,6 +27,11 @@ export PATH="/opt/homebrew/bin:/opt/homebrew/sbin:$PATH"
 # Use Homebrew curl instead of macOS system curl
 export PATH="/opt/homebrew/opt/curl/bin:$PATH"
 
+# Postgres.app CLI tools (psql, pg_dump, ...). Set here rather than relying on
+# /etc/paths.d/postgresapp, which lives outside this repo and can disappear.
+# Appended so its bundled extras (gdal, proj, ...) don't shadow other installs.
+export PATH="$PATH:/Applications/Postgres.app/Contents/Versions/latest/bin"
+
 # Autosuggestions (type-ahead, accept with →)
 source /opt/homebrew/share/zsh-autosuggestions/zsh-autosuggestions.zsh
 ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE='fg=8'     # subtle gray
